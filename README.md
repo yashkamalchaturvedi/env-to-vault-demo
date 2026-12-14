@@ -1,12 +1,149 @@
 # env-to-vault-demo
 
-A tiny demo app whose API key starts life in a `.env` file.
+A deliberately small demo of one thing: taking an API key **out of a `.env`
+file** and putting it in a [1Claw](https://1claw.co) vault, so it is never
+written to disk.
 
-Run it:
+Live site: deployed on Netlify &middot; the whole app is one static page and
+one serverless function.
+
+> The key in this demo (`sk_live_…`) is a randomly generated dummy value. It
+> authenticates nothing — it exists so the before/after is a real migration of
+> a real secret through real infrastructure, not a diagram.
+
+---
+
+## The migration, in one diff
+
+The app never changed. Only where its secret comes from did.
+
+### Before &mdash; `.env` on disk
 
 ```bash
+# .env, sitting in the project folder
+ACME_API_KEY=sk_live_6f2a...c41d
+```
+
+```js
+// netlify/functions/secret.js
+const apiKey = process.env.ACME_API_KEY;
+```
+
+### After &mdash; fetched from the vault per request
+
+```js
+// netlify/functions/secret.js
+import { createClient } from "@1claw/sdk";
+
+const res = await createClient({
+  apiKey: process.env.ONECLAW_AGENT_API_KEY,
+}).secrets.get(vaultId, "demo/acme-api-key", {
+  reason: "env-to-vault-demo: live check from the browser",
+});
+
+const apiKey = res.data.value; // in memory, this request only
+```
+
+There is no `.env` file in this repository, and nothing to copy to a new
+machine.
+
+---
+
+## Why bother
+
+| | `.env` on disk | 1Claw vault |
+| --- | --- | --- |
+| Where the value lives | A file in the project folder, forever | The vault; in memory for one request |
+| Who can read it | Anything running as you — any dependency, script, or coding agent | Only a principal a policy allows |
+| Record of access | None | Every read is audit-logged |
+| Revoking it | Edit every machine that has a copy | One command, takes effect immediately |
+| Rotating it | Hunt down each copy | `1claw secret set`, picked up on next run |
+| New environment | Copy the plaintext file across | Grant the agent access |
+
+---
+
+## How it is wired
+
+```
+browser  ──GET /api/secret──▶  Netlify function  ──secrets.get()──▶  1Claw vault
+   ▲                                   │
+   └────── masked value only ──────────┘
+```
+
+The secret is resolved **server-side**. The browser receives
+`sk_live_••••••••e166` — never the value itself.
+
+### Least privilege
+
+The site authenticates as a dedicated agent, not as the account owner. That
+agent is allowed to read exactly one path prefix:
+
+```bash
+1claw policy create \
+  --vault "$ONECLAW_VAULT_ID" \
+  --principal-type agent --principal-id "$AGENT_ID" \
+  --path "demo/*" --permissions read
+```
+
+Binding an agent to a vault is *not* enough on its own — without this policy
+the read comes back `403`. Asking the same agent for a path outside `demo/*`
+is refused:
+
+```
+1Claw refused "restricted/not-allowed" (HTTP 403): Access denied by policy for this path.
+```
+
+### The one credential that cannot be in the vault
+
+`ONECLAW_AGENT_API_KEY` is what opens the vault, so it has to live somewhere
+else. That is unavoidable in any secret manager — the win is that there is now
+exactly **one** such credential instead of one per service, and it is scoped,
+audited, and revocable.
+
+- **Locally** — the macOS Keychain, read by `env.example.sh`:
+  ```bash
+  security add-generic-password -a "$USER" -s env-to-vault-demo-1claw -w
+  ```
+- **On Netlify** — a site environment variable.
+
+---
+
+## Running it
+
+```bash
+npm install
+cp env.example.sh ~/.env-to-vault-demo.env   # set ONECLAW_VAULT_ID
+$EDITOR ~/.env-to-vault-demo.env
+source ~/.env-to-vault-demo.env
 npx netlify-cli dev
 ```
 
-The serverless function in `netlify/functions/secret.js` reads
-`ACME_API_KEY` from the environment and returns a masked form of it.
+Then open the page and press **Fetch the secret**.
+
+## Layout
+
+```
+public/index.html          the before/after page
+public/styles.css          dark split-diff styling
+public/app.js              calls /api/secret, renders the result
+netlify/functions/secret.js  resolves the secret from the vault
+env.example.sh             non-secret config (no .env anywhere)
+```
+
+## Verifying the migration yourself
+
+```bash
+1claw secret list --vault "$ONECLAW_VAULT_ID"   # the key is in the vault
+1claw audit list                                # every read, with a reason
+1claw revoke                                    # cut this site off immediately
+```
+
+## Credits
+
+Interface informed by developer-tool patterns on
+[Mobbin](https://mobbin.com) — the red/green split diff from
+[Mintlify](https://mobbin.com/screens/75a194a1-ad5f-44e0-b8eb-6f78bd5598ee),
+the verification side panel from
+[Cofounder](https://mobbin.com/screens/c50251b3-860c-4f81-be1d-2795eae0182b),
+and the dark-code / light-result split from
+[Codecademy](https://mobbin.com/screens/5185b342-f41f-405c-88a2-8344a219a1f6).

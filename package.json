@@ -7,5 +7,8 @@
   "scripts": {
     "dev": "netlify dev",
     "build": "echo 'static site, nothing to build'"
+  },
+  "dependencies": {
+    "@1claw/sdk": "^0.63.21"
   }
 }
