@@ -1,0 +1,11 @@
+{
+  "name": "env-to-vault-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A tiny demo of migrating an API key from a .env file into a 1Claw vault",
+  "type": "module",
+  "scripts": {
+    "dev": "netlify dev",
+    "build": "echo 'static site, nothing to build'"
+  }
+}

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>.env &rarr; 1Claw vault &mdash; before &amp; after</title>
+<meta name="description" content="A tiny demo of moving an API key out of a .env file and into a 1Claw vault.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="eyebrow">Secrets migration demo</div>
+    <h1>Moving an API key out of <code style="font-size:.85em">.env</code></h1>
+    <p class="sub">
+      The same serverless function, before and after. On the left the key sits in
+      a file on disk. On the right it is fetched from a 1Claw vault at request
+      time and never written down.
+    </p>
+  </header>
+
+  <section class="diff">
+    <div class="pane before">
+      <div class="pane-head">
+        <span class="dot"></span>
+        <span class="pane-title">Before</span>
+        <span class="pane-file">.env + secret.js</span>
+      </div>
+      <pre><code><span class="ln c"># .env &mdash; plaintext, on every machine</span>
+<span class="ln del">ACME_API_KEY=sk_live_6f2a...c41d</span>
+<span class="ln"> </span>
+<span class="ln c">// secret.js</span>
+<span class="ln del"><span class="k">const</span> apiKey = process.env.ACME_API_KEY;</span>
+<span class="ln"> </span>
+<span class="ln c">// - sits in the repo folder forever</span>
+<span class="ln c">// - readable by any script you run</span>
+<span class="ln c">// - no record of who read it</span>
+<span class="ln c">// - rotating means editing every copy</span>
+</code></pre>
+    </div>
+
+    <div class="pane after">
+      <div class="pane-head">
+        <span class="dot"></span>
+        <span class="pane-title">After</span>
+        <span class="pane-file">secret.js</span>
+      </div>
+      <pre><code><span class="ln c">// no .env file at all</span>
+<span class="ln"> </span>
+<span class="ln c">// secret.js</span>
+<span class="ln add"><span class="k">const</span> claw = <span class="f">createClient</span>({</span>
+<span class="ln add">  apiKey: process.env.ONECLAW_AGENT_API_KEY</span>
+<span class="ln add">});</span>
+<span class="ln add"><span class="k">const</span> { value } = <span class="k">await</span> claw.secrets</span>
+<span class="ln add">  .<span class="f">get</span>(vaultId, <span class="s">'demo/acme-api-key'</span>);</span>
+<span class="ln"> </span>
+<span class="ln c">// + in memory only, for one request</span>
+<span class="ln c">// + every read is audit-logged</span>
+<span class="ln c">// + revoke in one command</span>
+</code></pre>
+    </div>
+  </section>
+
+  <section class="verify">
+    <h2>Live check</h2>
+    <p class="hint">
+      Calls this site's serverless function, which resolves the secret and
+      returns only a masked form of it. The key itself never reaches the browser.
+    </p>
+    <button id="go">Fetch the secret</button>
+
+    <div class="rows" id="rows">
+      <div class="row"><span class="label">Status</span><span class="val" id="r-status">&mdash;</span></div>
+      <div class="row"><span class="label">Resolved from</span><span class="val" id="r-source">&mdash;</span></div>
+      <div class="row"><span class="label">Value (masked)</span><span class="val" id="r-masked">&mdash;</span></div>
+      <div class="row"><span class="label">Round trip</span><span class="val" id="r-ms">&mdash;</span></div>
+      <div class="row"><span class="label">Fetched at</span><span class="val" id="r-at">&mdash;</span></div>
+    </div>
+  </section>
+
+  <footer>
+    Built with <a href="https://1claw.co">1Claw</a> &middot;
+    <a href="https://github.com/yashkamalchaturvedi/env-to-vault-demo">source on GitHub</a>
+  </footer>
+
+</div>
+<script src="app.js"></script>
+</body>
+</html>
