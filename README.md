@@ -150,6 +150,14 @@ npx netlify-cli dev
 Open the page. It calls the vault as it loads and shows you the agent, the
 policy and the vault that answered; **Run it again** repeats the call.
 
+## Deploys
+
+The Netlify site builds from this repository: a push to `main` publishes
+`public/` and bundles `netlify/functions/`. The three settings the function
+needs (`ONECLAW_AGENT_API_KEY`, `ONECLAW_VAULT_ID`, `ONECLAW_SECRET_PATH`) are
+site environment variables on Netlify, not files in the repo &mdash; which is
+the whole point of the migration.
+
 ## Layout
 
 ```
