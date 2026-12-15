@@ -4,8 +4,8 @@ A deliberately small demo of one thing: taking an API key **out of a `.env`
 file** and putting it in a [1Claw](https://1claw.co) vault, so it is never
 written to disk.
 
-Live site: deployed on Netlify &middot; the whole app is one static page and
-one serverless function.
+Live site: **https://env-to-vault-demo.netlify.app** &middot; the whole app is
+one static page and one serverless function.
 
 > The key in this demo (`sk_live_…`) is a randomly generated dummy value. It
 > authenticates nothing — it exists so the before/after is a real migration of
@@ -62,13 +62,42 @@ machine.
 
 ---
 
-## How it is wired
+## Who calls what
+
+Three separate things are involved and they are easy to mix up, so in plain
+words:
+
+| | What it is | Its job here |
+| --- | --- | --- |
+| **agent** &mdash; `env-to-vault-demo` | an identity, with its own API key | **who** is asking for the secret |
+| **policy** &mdash; `demo/*` (read) | one access rule on the vault | **what that identity may do** |
+| **vault** &mdash; `env-to-vault-demo` | the encrypted store the secret sits in | **where** the secret is kept |
+
+The agent and the vault were given the same name in this demo. They are
+different objects with different ids &mdash; the agent is the caller, the vault
+is the thing it calls.
+
+The whole chain, end to end:
 
 ```
-browser  ──GET /api/secret──▶  Netlify function  ──secrets.get()──▶  1Claw vault
-   ▲                                   │
-   └────── masked value only ──────────┘
+your browser
+     │  GET /api/secret
+     ▼
+Netlify function   netlify/functions/secret.js      ← no .env, no key on disk
+     │  authenticates with ONECLAW_AGENT_API_KEY
+     ▼
+agent   env-to-vault-demo   96bb8406-90cb-43c5-8780-69d1dc93d4af
+     │  checked against the policy:  demo/*  read
+     ▼
+vault   env-to-vault-demo   aee641f6-42e9-4623-b4cb-091d66661f92
+     │  reads  demo/acme-api-key
+     ▼
+sk_live_••••••••e166        ← masked before it leaves the function
 ```
+
+The live page prints these same names and ids, read back from 1Claw as the page
+loads, so you can see which agent asked and which vault answered instead of
+taking the diagram's word for it.
 
 The secret is resolved **server-side**. The browser receives
 `sk_live_••••••••e166` — never the value itself.
@@ -118,15 +147,17 @@ source ~/.env-to-vault-demo.env
 npx netlify-cli dev
 ```
 
-Then open the page and press **Fetch the secret**.
+Open the page. It calls the vault as it loads and shows you the agent, the
+policy and the vault that answered; **Run it again** repeats the call.
 
 ## Layout
 
 ```
 public/index.html          the before/after page
 public/styles.css          dark split-diff styling
-public/app.js              calls /api/secret, renders the result
-netlify/functions/secret.js  resolves the secret from the vault
+public/app.js              calls /api/secret, renders the chain and result
+netlify/functions/secret.js  resolves the secret, and reports which agent
+                           and vault it used
 env.example.sh             non-secret config (no .env anywhere)
 ```
 

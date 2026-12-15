@@ -1,32 +1,58 @@
 const $ = (id) => document.getElementById(id);
 
-$("go").addEventListener("click", async () => {
+const dash = "—";
+
+function setText(id, value) {
+  $(id).textContent = value || dash;
+}
+
+async function run() {
   const btn = $("go");
   btn.disabled = true;
-  btn.textContent = "Fetching…";
-  $("rows").classList.add("show");
+  $("s-status").innerHTML = '<span class="badge wait">asking 1Claw…</span>';
+  $("s-meta").textContent = "";
 
   const started = performance.now();
+  let data = {};
+  let ok = false;
+
   try {
-    const res = await fetch("/api/secret");
-    const ms = Math.round(performance.now() - started);
-    const data = await res.json();
-
+    const res = await fetch("/api/secret", { cache: "no-store" });
+    data = await res.json();
     if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-
-    $("r-status").innerHTML = '<span class="badge ok">resolved</span>';
-    $("r-source").textContent = data.source;
-    $("r-masked").textContent = data.masked;
-    $("r-ms").textContent = `${ms} ms`;
-    $("r-at").textContent = data.fetchedAt;
+    ok = true;
   } catch (err) {
-    $("r-status").innerHTML = '<span class="badge bad">failed</span>';
-    $("r-source").textContent = "—";
-    $("r-masked").innerHTML = `<span class="bad">${err.message}</span>`;
-    $("r-ms").textContent = "—";
-    $("r-at").textContent = "—";
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Fetch the secret";
+    data.error = err.message;
   }
-});
+
+  const ms = Math.round(performance.now() - started);
+
+  // The wiring is reported even on failure, so you can still see who was
+  // refused and which vault refused them.
+  setText("s-agent", data.agent?.name);
+  setText("s-agent-id", data.agent?.id);
+  setText("s-vault", data.vault?.name);
+  setText("s-vault-id", data.vault?.id);
+  setText("s-path", data.path);
+  setText(
+    "s-policy",
+    data.policy ? `${data.policy.pattern} · ${data.policy.permissions.join(", ")}` : null,
+  );
+
+  if (ok) {
+    $("s-status").innerHTML = '<span class="badge ok">read allowed</span>';
+    $("s-masked").textContent = data.masked;
+    $("s-masked").classList.remove("bad");
+    $("s-meta").textContent = `${ms} ms round trip · ${data.fetchedAt}`;
+  } else {
+    $("s-status").innerHTML = '<span class="badge bad">refused</span>';
+    $("s-masked").textContent = data.error;
+    $("s-masked").classList.add("bad");
+    $("s-meta").textContent = `${ms} ms round trip`;
+  }
+
+  btn.disabled = false;
+}
+
+$("go").addEventListener("click", run);
+run();

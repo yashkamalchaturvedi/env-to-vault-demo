@@ -16,7 +16,8 @@
     <p class="sub">
       The same serverless function, before and after. On the left the key sits in
       a file on disk. On the right it is fetched from a 1Claw vault at request
-      time and never written down.
+      time and never written down. Scroll down and the page shows you exactly
+      which agent asks and which vault answers.
     </p>
   </header>
 
@@ -63,19 +64,71 @@
   </section>
 
   <section class="verify">
-    <h2>Live check</h2>
+    <h2>What happens when this page asks for the key</h2>
     <p class="hint">
-      Calls this site's serverless function, which resolves the secret and
-      returns only a masked form of it. The key itself never reaches the browser.
+      Every name and id below is read live from 1Claw when the page loads &mdash;
+      nothing here is hardcoded. The agent and the vault happen to share a name:
+      the <em>agent</em> is the caller, the <em>vault</em> is what it opens.
     </p>
-    <button id="go">Fetch the secret</button>
 
-    <div class="rows" id="rows">
-      <div class="row"><span class="label">Status</span><span class="val" id="r-status">&mdash;</span></div>
-      <div class="row"><span class="label">Resolved from</span><span class="val" id="r-source">&mdash;</span></div>
-      <div class="row"><span class="label">Value (masked)</span><span class="val" id="r-masked">&mdash;</span></div>
-      <div class="row"><span class="label">Round trip</span><span class="val" id="r-ms">&mdash;</span></div>
-      <div class="row"><span class="label">Fetched at</span><span class="val" id="r-at">&mdash;</span></div>
+    <ol class="steps">
+
+      <li class="step">
+        <span class="num">1</span>
+        <div class="sbody">
+          <div class="what">This page, in your browser</div>
+          <div class="who">calls <code>/api/secret</code> &mdash; and never receives the key itself</div>
+        </div>
+      </li>
+
+      <li class="step">
+        <span class="num">2</span>
+        <div class="sbody">
+          <div class="what">A serverless function, <code>secret.js</code></div>
+          <div class="who">has no <code>.env</code> and no key anywhere on disk</div>
+        </div>
+      </li>
+
+      <li class="step">
+        <span class="num">3</span>
+        <div class="sbody">
+          <div class="what">Signs in as the agent <b id="s-agent">&hellip;</b></div>
+          <div class="who">this is <em>who</em> is asking &middot; <code id="s-agent-id">&hellip;</code></div>
+        </div>
+      </li>
+
+      <li class="step">
+        <span class="num">4</span>
+        <div class="sbody">
+          <div class="what">Allowed by one rule: <b id="s-policy">&hellip;</b></div>
+          <div class="who">that agent may <em>only</em> read that path &mdash; nothing else in the vault</div>
+        </div>
+      </li>
+
+      <li class="step">
+        <span class="num">5</span>
+        <div class="sbody">
+          <div class="what">Opens the vault <b id="s-vault">&hellip;</b></div>
+          <div class="who">this is <em>what</em> is opened &middot; <code id="s-vault-id">&hellip;</code></div>
+        </div>
+      </li>
+
+      <li class="step last">
+        <span class="num">6</span>
+        <div class="sbody">
+          <div class="what">Reads <code id="s-path">&hellip;</code> <span id="s-status"></span></div>
+          <div class="who">
+            back comes <code class="masked" id="s-masked">&hellip;</code>
+            &mdash; masked here, because the real value stays inside the function
+          </div>
+        </div>
+      </li>
+
+    </ol>
+
+    <div class="runbar">
+      <button id="go">Run it again</button>
+      <span class="meta" id="s-meta"></span>
     </div>
   </section>
 
