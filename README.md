@@ -69,13 +69,9 @@ words:
 
 | | What it is | Its job here |
 | --- | --- | --- |
-| **agent** &mdash; `env-to-vault-demo` | an identity, with its own API key | **who** is asking for the secret |
+| **agent** &mdash; `demo-reader` | an identity, with its own API key | **who** is asking for the secret |
 | **policy** &mdash; `demo/*` (read) | one access rule on the vault | **what that identity may do** |
 | **vault** &mdash; `env-to-vault-demo` | the encrypted store the secret sits in | **where** the secret is kept |
-
-The agent and the vault were given the same name in this demo. They are
-different objects with different ids &mdash; the agent is the caller, the vault
-is the thing it calls.
 
 The whole chain, end to end:
 
@@ -86,7 +82,7 @@ your browser
 Netlify function   netlify/functions/secret.js      ← no .env, no key on disk
      │  authenticates with ONECLAW_AGENT_API_KEY
      ▼
-agent   env-to-vault-demo   96bb8406-90cb-43c5-8780-69d1dc93d4af
+agent   demo-reader         96bb8406-90cb-43c5-8780-69d1dc93d4af
      │  checked against the policy:  demo/*  read
      ▼
 vault   env-to-vault-demo   aee641f6-42e9-4623-b4cb-091d66661f92
